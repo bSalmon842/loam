@@ -28,15 +28,16 @@ update_debug_metrics :: (metrics : *DebugMetrics) {
 	metrics.ramUsage = get_ram_usage();
 	
 	for pipeline : vk.pipelines {
-	    metrics.pipelineDrawCalls[it_index] = 0;
+	    pipelineIndex := it_index;
+	    metrics.pipelineDrawCalls[pipelineIndex] = 0;
 	    if pipeline.isSpritePipeline {
-		metrics.pipelineDrawCalls[it_index] += pipeline.sprites.count;
+		metrics.pipelineDrawCalls[pipelineIndex] += pipeline.sprites.count;
 	    } else if pipeline.isBoxColliderPipeline {
-		metrics.pipelineDrawCalls[it_index] += pipeline.boxColliders.count;
+		metrics.pipelineDrawCalls[pipelineIndex] += pipeline.boxColliders.count;
 	    } else {
 		for render : pipeline.renderCommands {
 		    if render {
-			metrics.pipelineDrawCalls[it_index] += 1;
+			metrics.pipelineDrawCalls[pipelineIndex] += 1;
 		    }
 		}
 	    }

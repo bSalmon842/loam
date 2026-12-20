@@ -32,22 +32,6 @@ SceneTexture :: struct {
     imageIndex : s64 = -1;
 }
 
-MaterialTexture :: struct {
-    textureIndex      : s64 = -1;
-    texCoordSet       : s64; // TEXCOORD_0, TEXCOORD_1, ... etc.
-    normalScale       : float32 = 1.0;
-    occlusionStrength : float32 = 1.0;
-}
-
-to_material_texture :: (textureInfo : GLTF_Texture_Info) -> MaterialTexture {
-    matTex : MaterialTexture;
-    matTex.textureIndex      = textureInfo.index;
-    matTex.texCoordSet       = textureInfo.texcoord;
-    matTex.normalScale       = textureInfo.scale;
-    matTex.occlusionStrength = textureInfo.strength;
-    return matTex;
-}
-
 SceneImage :: struct {
     name : string;
     image : *ImageResource;
@@ -75,18 +59,23 @@ SceneSampler :: struct {
     wrapV   : VkSamplerAddressMode;
 }
 
+SceneAnimation :: struct {
+    
+}
+
 // An entire loaded scene in a GLTF file
 GLTFModel :: struct {
     filename : string;
     metadata : string;
 
     defaultScene : s64;
-    scenes    : Table(string, *SceneGraph);
-    meshes    : [] *SceneMesh;
-    materials : [] *Material;
-    textures  : [] *SceneTexture;
-    images    : [] *SceneImage;
-    samplers  : [] *SceneSampler;
+    scenes     : Table(string, *SceneGraph);
+    meshes     : [] *SceneMesh;
+    materials  : [] *Material;
+    textures   : [] *SceneTexture;
+    images     : [] *SceneImage;
+    samplers   : [] *SceneSampler;
+    animations : Table(string, *SceneAnimation);
 }
 
 get_gltf_image_name :: (gltfName : string, gltfImage : GLTF_Image) -> string {
@@ -99,6 +88,12 @@ load_gltf_to_model :: (gltf : *GLTF_Data, name : string) -> *GLTFModel {
     model.filename = copy_string(gltf.filepath);
     model.metadata = sprint("GLTF Version: % | Exported By: % | Copyright: %", gltf.asset.version, gltf.asset.generator, gltf.asset.copyright);
 
+    for gltfAnim : gltf.animations {
+	sceneAnim := New(SceneAnimation);
+	table_add(*model.animations, copy_string(gltfAnim.name), sceneAnim);
+	
+    }
+    
     model.samplers = NewArray(gltf.samplers.count, *SceneSampler);
     for gltfSampler : gltf.samplers {
 	sampler := New(SceneSampler);
@@ -446,20 +441,19 @@ get_model_info_string :: (model : *GLTFModel) -> string {
     print_to_builder(*builder, "\nMaterials [%]:\n", model.materials.count);
     for model.materials {
 	print_to_builder(*builder, "  [%] Material \"%\":\n", it_index, it.name);
-	print_to_builder(*builder, "    Base Colour Factor: %\n", it.baseColourFactor);
-	if it.baseColourTexture then print_material_texture_to_builder(*builder, "Base Colour Texture", it.baseColourTexture, 4);
+	print_to_builder(*builder, "    Base Colour Factor: %\n", it.baseColour.factor);
+	if it.baseColour.texture then print_to_builder(*builder, "    Has Base Colour Texture\n");
 	
-	print_to_builder(*builder, "    Metallic Roughness Factor: %\n", it.metalRoughnessFactor);
-	if it.metalRoughnessTexture then print_material_texture_to_builder(*builder, "Metallic Roughness Texture", it.metalRoughnessTexture, 4);
+	print_to_builder(*builder, "    ORM Factor: %\n", it.orm.factor);
+	if it.orm.texture then print_to_builder(*builder, "    Has ORM Texture\n");
 	
-	if it.normalTexture then print_material_texture_to_builder(*builder, "Normal Texture", it.normalTexture, 4);
-	if it.occlusionTexture then print_material_texture_to_builder(*builder, "AO Texture", it.occlusionTexture, 4);
+	if it.normalTexture then print_to_builder(*builder, "    Has Normal Texture\n");
 	
-	print_to_builder(*builder, "    Emissive Factor: %\n", it.emissiveFactor);
-	print_to_builder(*builder, "    Emissive Strength: %\n", it.emissiveStrength);
-	if it.emissiveTexture then print_material_texture_to_builder(*builder, "Emissive Texture", it.emissiveTexture, 4);
+	print_to_builder(*builder, "    Emissive Factor: %\n", it.emissive.factor.xyz);
+	print_to_builder(*builder, "    Emissive Strength: %\n", it.emissive.factor.w);
+	if it.emissive.texture then print_to_builder(*builder, "    Has Emissive Texture\n");
 	
-	print_to_builder(*builder, "    Alpha Mode: %\n", it.alphaMode);
+	print_to_builder(*builder, "    Is Opaque: %\n", it.isOpaque);
 	print_to_builder(*builder, "    Alpha Cutoff: %\n", it.alphaCutoff);
     }
 
@@ -473,8 +467,8 @@ get_model_info_string :: (model : *GLTFModel) -> string {
     print_to_builder(*builder, "\nImages [%]:\n", model.images.count);
     for model.images {
 	print_to_builder(*builder, "  [%] Image \"%\":\n", it_index, it.name);
-	print_to_builder(*builder, "      Extent: %\n", it.image.extent);
-	print_to_builder(*builder, "      Format: %\n", it.image.format);
+	print_to_builder(*builder, "      Extent: %\n", it.image.image.extent);
+	print_to_builder(*builder, "      Format: %\n", it.image.image.format);
     }
 
     print_to_builder(*builder, "\nSamplers [%]:\n", model.samplers.count);
@@ -485,6 +479,13 @@ get_model_info_string :: (model : *GLTFModel) -> string {
 	print_to_builder(*builder, "    Mipmap Mode: %\n", it.mipMode);
 	print_to_builder(*builder, "    Wrap Mode U: %\n", it.wrapU);
 	print_to_builder(*builder, "    Wrap Mode V: %\n", it.wrapV);
+    }
+
+    print_to_builder(*builder, "\nAnimations [%]:\n", model.animations.count);
+    index := 0;
+    for model.animations {
+	print_to_builder(*builder, "  [%] Animation \"%\"\n", index, it_index);
+	index += 1;
     }
     
     print_to_builder(*builder, "==========\n\n");
@@ -513,21 +514,3 @@ print_nodes_to_builder :: (builder : *String_Builder, title : string, model : *G
 	nodeIndex += 1;
     }
 }
-
-print_material_texture_to_builder :: (builder : *String_Builder, title : string, materialTexture : *MaterialTexture, indent : s64, isNormal := false, isOcclusion := false) {
-    indent_text :: (indentValue : s64) -> string {
-	indentString : string;
-	for 0 .. indentValue {
-	    indentString = tprint("% ", indentString);
-	}
-	return indentString;
-    }
-    
-    nodeIndex : s64;
-    print_to_builder(builder, "%1%2:\n", indent_text(indent), title);
-    if materialTexture.textureIndex != -1 then print_to_builder(builder, "%Texture: [%]\n", indent_text(indent+2), materialTexture.textureIndex);
-    print_to_builder(builder, "%Texture Coord Set: TEXCOORD_%\n", indent_text(indent+2), materialTexture.texCoordSet);
-    if isNormal then print_to_builder(builder, "%Normal Scale: %\n", indent_text(indent+2), materialTexture.normalScale);
-    if isOcclusion then print_to_builder(builder, "%Occlusion Strength: %\n", indent_text(indent+2), materialTexture.occlusionStrength);
-}
-

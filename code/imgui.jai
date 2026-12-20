@@ -258,9 +258,9 @@ frame_imgui :: (metrics : *DebugMetrics) {
 	    
 	    if ImGui.CollapsingHeader(tprint("\t\t%\0", name).data) {
 		ImGui.DragFloat3(tprint("Position##cam_position_%\0", name).data, *it.position.component, 0.001);
-		euler := quaternion_to_euler(it.orientation);
+		euler := quaternion_to_euler(it.orientation, true);
 		if ImGui.DragFloat3(tprint("Orientation##cam_orientation_%\0", name).data, *euler.component, 0.001) {
-		    it.orientation = euler_to_quaternion(euler);
+		    it.orientation = euler_to_quaternion(euler, true);
 		}
 	    }
 	    if it == loam.activeGameCamera then ImGui.PopStyleColor();

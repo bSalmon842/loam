@@ -73,6 +73,10 @@ to_radians :: (degrees : float) -> float {
     return degrees * (TAU / 360.0);
 }
 
+to_degrees :: (radians : float) -> float {
+    return radians * (360.0 / TAU);
+}
+
 is_in_array :: (value : $T, array : [] T) -> bool, s64 {
     for array { if it == value then return true, it_index; }
     return false, -1;

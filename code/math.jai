@@ -56,7 +56,7 @@ triple_cross :: (a : Vector3, b : Vector3, c : Vector3) -> Vector3 {
     return cross(cross(a, b), c);
 }
 
-quaternion_to_euler :: (q : Quaternion) -> Vector3 {
+quaternion_to_euler :: (q : Quaternion, degrees := false) -> Vector3 {
     sinPitch := 2.0 * (q.w * q.x - q.y * q.z);
     if abs(sinPitch) >= 0.9999 {
 	pitch := (PI * 0.5) * ifx sinPitch < 0 then -1.0 else 1.0;
@@ -67,10 +67,24 @@ quaternion_to_euler :: (q : Quaternion) -> Vector3 {
     pitch := asin(sinPitch);
     yaw   := atan2(2.0 * (q.x * q.z + q.w * q.y), 1.0 - 2.0 * (square(q.x) + square(q.y)));
     roll  := atan2(2.0 * (q.x * q.y + q.w * q.z), 1.0 - 2.0 * (square(q.x) + square(q.z)));
+
+    if degrees {
+	pitch = to_degrees(pitch);
+	yaw   = to_degrees(yaw);
+	roll  = to_degrees(roll);
+    }
+    
     return .{ pitch, yaw, roll };
 }
 
-euler_to_quaternion :: (v : Vector3) -> Quaternion {
+euler_to_quaternion :: (vec : Vector3, degrees := false) -> Quaternion {
+    v := vec;
+    if degrees {
+	v.x = to_radians(v.x);
+	v.y = to_radians(v.y);
+	v.z = to_radians(v.z);
+    }
+    
     sy := sin(v.y * 0.5);
     sp := sin(v.x * 0.5);
     sr := sin(v.z * 0.5);
